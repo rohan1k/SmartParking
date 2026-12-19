@@ -22,7 +22,7 @@
 
 // Copy .env.example to .env, fill in the values, then run:
 //   python3 scripts/generate_keys.py
-// That writes secrets.h, which is gitignored and must stay private.
+// That writes secrets.h next to this sketch. The file is gitignored and must stay private.
 #include "secrets.h"
 
 /*

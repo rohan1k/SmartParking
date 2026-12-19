@@ -2,6 +2,12 @@
 
 This repository is public. Real credentials must stay in a private `.env` file that is listed in `.gitignore` and is never committed.
 
+Each Arduino sketch lives in its own folder named after the `.ino` file, so the Arduino IDE can compile one sketch at a time:
+
+- `PIR/PIR.ino`
+- `park2/park2.ino`
+- `parking_firebase_nodemcu/parking_firebase_nodemcu.ino`
+
 ## Create the local keys file
 
 1. Copy the template:
@@ -20,10 +26,10 @@ This repository is public. Real credentials must stay in a private `.env` file t
 
    That writes two local files, both gitignored:
 
-   - `secrets.h` — included by `parking_firebase_nodemcu.ino` at compile time. Arduino sketches cannot read a `.env` file directly.
-   - `firebase-config.js` — loaded by `com web code.txt` in the browser. A static page cannot read a `.env` file from disk.
+   - `parking_firebase_nodemcu/secrets.h` — included by `parking_firebase_nodemcu/parking_firebase_nodemcu.ino` at compile time. Arduino sketches cannot read a `.env` file directly, and `#include "secrets.h"` looks in the sketch folder.
+   - `firebase-config.js` — loaded by `com web code.txt` in the browser. A static page cannot read a `.env` file from disk. Keep this generated file in the repository root next to the web page.
 
-4. Compile and upload the NodeMCU sketch as before, and open the web page from this folder so it can load `firebase-config.js`.
+4. Open `parking_firebase_nodemcu/parking_firebase_nodemcu.ino` in the Arduino IDE, then compile and upload that sketch. Open `com web code.txt` from the repository root so the page can load `firebase-config.js`.
 
 Re-run `python3 scripts/generate_keys.py` after any change to `.env`.
 

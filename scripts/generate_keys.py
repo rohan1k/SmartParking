@@ -9,7 +9,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ENV_PATH = ROOT / ".env"
-SECRETS_H_PATH = ROOT / "secrets.h"
+# Arduino IDE compiles a sketch from its own folder, so secrets.h must sit
+# next to parking_firebase_nodemcu.ino for #include "secrets.h" to resolve.
+NODEMCU_SKETCH_DIR = ROOT / "parking_firebase_nodemcu"
+SECRETS_H_PATH = NODEMCU_SKETCH_DIR / "secrets.h"
+# The web page stays in the repository root and loads firebase-config.js from there.
 FIREBASE_CONFIG_JS_PATH = ROOT / "firebase-config.js"
 
 ARDUINO_KEYS = (
@@ -63,6 +67,7 @@ def write_secrets_h(values: dict[str, str]) -> None:
     for key in ARDUINO_KEYS:
         lines.append(f"#define {key} {c_string(values[key])}")
     lines.append("")
+    NODEMCU_SKETCH_DIR.mkdir(parents=True, exist_ok=True)
     SECRETS_H_PATH.write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -98,7 +103,7 @@ def main() -> int:
 
     write_secrets_h(values)
     write_firebase_config_js(values)
-    print("Wrote secrets.h and firebase-config.js from .env")
+    print("Wrote parking_firebase_nodemcu/secrets.h and firebase-config.js from .env")
     return 0
 
 

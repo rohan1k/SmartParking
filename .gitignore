@@ -2,5 +2,6 @@
 .env
 
 # Generated from .env for the Arduino sketch and the browser page.
+# These names are ignored in every directory, including the NodeMCU sketch folder.
 secrets.h
 firebase-config.js
