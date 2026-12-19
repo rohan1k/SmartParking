@@ -74,13 +74,15 @@ Hardware and services named or implied by the code:
 
 ## Setup
 
-Only the steps supported by the code are listed here. Wi-Fi names, passwords, Firebase hosts, auth tokens, API keys, and database URLs in the source files must be replaced with your own values before use. Do not commit real credentials.
+Each `.ino` file is a separate sketch with its own `setup()` and `loop()`. Compile and upload one sketch at a time.
+
+Credential setup for the NodeMCU sketch and the parking web page is documented in `KEYS.md`. Copy `.env.example` to a gitignored `.env`, fill in the placeholders, then run `python3 scripts/generate_keys.py`. That writes gitignored `secrets.h` for `parking_firebase_nodemcu.ino` and gitignored `firebase-config.js` for `com web code.txt`. Follow `KEYS.md` for the full steps, including where those generated files need to live after any sketch layout change. Do not commit real credentials.
 
 ### `PIR.ino`
 
 1. Connect the digital sensor to pin 13 and the LED to pin 12.
 2. Upload the sketch to a board that matches those pin numbers.
-3. Open the serial monitor to see the motion messages printed with `Serial.println()`.
+3. Watch the LED: it turns on when the sensor reads `HIGH` and turns off when the sensor reads `LOW`. The sketch calls `Serial.println()` with `Motion detected!` or `Motion absent!`, and it does not call `Serial.begin()`.
 
 ### `park2.ino`
 
@@ -91,14 +93,14 @@ Only the steps supported by the code are listed here. Wi-Fi names, passwords, Fi
 ### `parking_firebase_nodemcu.ino`
 
 1. Install ESP8266 board support and the `FirebaseArduino` library.
-2. Set the Wi-Fi SSID, Wi-Fi password, Firebase host, and Firebase auth values in the sketch.
+2. Create the local keys files as described in `KEYS.md` so the sketch can include the generated `secrets.h` (Wi-Fi SSID, Wi-Fi password, Firebase host, and Firebase auth token).
 3. Upload the sketch to an ESP8266 board.
 4. Open the serial monitor at 9600 baud. The sketch prints connection progress and the local IP address, then writes `object` in Firebase.
 
 ### Web pages
 
-1. Open `smartweb.txt` in a browser to view the welcome page. Place `a.jpg` next to the file if you want the image to load.
-2. Open `com web code.txt` in a browser after replacing the Firebase web configuration with your project settings. Place `slot.jpg` and `index.jpg` next to the file if you want those images to load.
+1. Open `smartweb.txt` in a browser to view the welcome page. Place `a.jpg` beside that page if you want the image to load.
+2. Generate `firebase-config.js` as described in `KEYS.md`, then open `com web code.txt` in a browser so the page can load that config. Place `slot.jpg` and `index.jpg` beside the page if you want those images to load.
 3. For Slot 1 to change color, the database must contain a `Slot1` field whose value is the string `Vacant` or another status string. The firmware sketch writes the `object` field as `0` or `1`.
 
 ## Notes
