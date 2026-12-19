@@ -1,0 +1,6 @@
+# Private keys file with real credential values. Never commit this.
+.env
+
+# Generated from .env for the Arduino sketch and the browser page.
+secrets.h
+firebase-config.js

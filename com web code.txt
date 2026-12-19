@@ -14,14 +14,11 @@
 <p " align="center" style="font-family:'Garamond'"><b>Leanovate Parking Solution</b></p>
 
 <script src="https://www.gstatic.com/firebasejs/3.6.9/firebase.js"></script>
+<!-- Copy .env.example to .env, fill in the values, then run python3 scripts/generate_keys.py -->
+<script src="firebase-config.js"></script>
 <script type="text/javascript">
-    var config = {
-            apiKey: "AIzaSyAfzBPAR9vj-TUROGhQPQobKttK5e1TO0M",
-            authDomain: "parkinglot-f26d7.firebaseapp.com",
-            databaseURL: "https://parkinglot-f26d7.firebaseio.com/",
-            storageBucket: "parkinglot-f26d7.appspot.com"
-            };
-firebase.initializeApp(config);
+    var config = firebaseConfig;
+    firebase.initializeApp(config);
   const DBref=firebase.database().ref();
   //<!-- .child("Slot1") -->
   DBref.on('value',gotData, errData);

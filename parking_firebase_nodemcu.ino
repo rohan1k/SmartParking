@@ -20,11 +20,10 @@
 #include <ESP8266WiFi.h>
 #include <FirebaseArduino.h>
 
-// Set these to run example.
-#define FIREBASE_HOST "parkinglot-f26d7.firebaseio.com"
-#define FIREBASE_AUTH "cN3wfqKCoqUtWQWietD4LLPRREa8TQvahnIMKjNE"
-#define WIFI_SSID "TM" 
-#define WIFI_PASSWORD "asdfghjkl"
+// Copy .env.example to .env, fill in the values, then run:
+//   python3 scripts/generate_keys.py
+// That writes secrets.h, which is gitignored and must stay private.
+#include "secrets.h"
 
 /*
 const int grovePowerPin = 15;
