@@ -1,0 +1,5 @@
+# Known old findings from earlier commits. These fingerprints are commit-specific.
+# A matching rule, file, or line in any later commit is still reported.
+dc5276a81c2e9a8ae0cd5548e81ef0ade6146bf2:parking_firebase_nodemcu.ino:arduino-hardcoded-credential:25
+dc5276a81c2e9a8ae0cd5548e81ef0ade6146bf2:parking_firebase_nodemcu.ino:arduino-hardcoded-credential:27
+dc5276a81c2e9a8ae0cd5548e81ef0ade6146bf2:com web code.txt:gcp-api-key:19
