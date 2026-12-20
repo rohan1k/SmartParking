@@ -1,0 +1,76 @@
+title = "Shared Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+# Hardcoded Django secret key, for example: SECRET_KEY = '...'
+[[rules]]
+id = "django-hardcoded-secret-key"
+description = "Django SECRET_KEY is assigned a literal value"
+regex = '''(?m)^\s*SECRET_KEY\s*=\s*['"][^'"\n]{8,}['"]'''
+keywords = ["secret_key"]
+
+# Hardcoded Wi-Fi password or Firebase auth token in an Arduino sketch
+[[rules]]
+id = "arduino-hardcoded-credential"
+description = "Arduino sketch defines WIFI_PASSWORD or FIREBASE_AUTH as a literal value"
+regex = '''(?m)^\s*#\s*define\s+(WIFI_PASSWORD|FIREBASE_AUTH)\s+"[^"\n]+"'''
+keywords = ["wifi_password", "firebase_auth"]
+
+# False positive in bundled Akismet: an example request body in a code comment.
+# Limited to this rule, this file, and this line, so other findings in the file are still reported.
+[[rules]]
+id = "generic-api-key"
+[[rules.allowlists]]
+description = "Akismet example request body inside a code comment"
+paths = ['''akismet/class\.akismet-rest-api\.php$''']
+regexTarget = "line"
+regexes = [''''key' => '1234567890abcd',''']
+
+# False positive in bundled Twenty Twenty-Five theme: the word LinkedIn in page text.
+# Limited to this rule, this file, and this line, so other findings in the file are still reported.
+[[rules]]
+id = "linkedin-client-secret"
+[[rules.allowlists]]
+description = "Twenty Twenty-Five theme text containing the word LinkedIn"
+paths = ['''twentytwentyfive/patterns/page-cv-bio\.php$''']
+regexTarget = "line"
+regexes = ['''esc_html_e\(\s*'LinkedIn' ''']
+
+# Password assigned a quoted literal value. UI labels such as 'Password:' and
+# the WordPress sample placeholder password_here are not credentials.
+[[rules]]
+id = "literal-password-assignment"
+description = "A password is assigned a literal value"
+regex = '''(?i)(?:\b(?:password|passwd|pwd)\s*(?:=|=>)|['"]DB_PASSWORD['"]\s*,)\s*['"][^'"\n]{3,}['"]'''
+keywords = ["password", "passwd", "pwd"]
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = [
+  '''encodeURIComponent''',
+  '''(?i)['"](?:password|passwd|pwd)\s*:['"]''',
+  '''(?i)password_here''',
+  '''(?i)['"]N/A['"]''',
+  '''(?i)(?:your[-_ ]|replace[-_ ]|example|placeholder|changeme)''',
+]
+
+# Username assigned a quoted literal value.
+[[rules]]
+id = "literal-username-assignment"
+description = "A username is assigned a literal value"
+regex = '''(?i)(?:\b(?:username|user_name)\s*(?:=|=>)|['"]DB_USER['"]\s*,)\s*['"][^'"\n]{2,}['"]'''
+keywords = ["username", "user_name", "db_user"]
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = [
+  '''(?i)['"](?:username|user_name)\s*:['"]''',
+  '''(?i)username_here''',
+  '''(?i)(?:your[-_ ]|replace[-_ ]|example|placeholder)''',
+]
+
+# Django password hashes stored in committed files.
+[[rules]]
+id = "django-password-hash"
+description = "A Django password hash is present"
+regex = '''pbkdf2_sha256[$][0-9]+[$]'''
+keywords = ["pbkdf2_sha256"]
