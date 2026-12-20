@@ -1,0 +1,164 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install Gitleaks and verify its checksum
+        run: |
+          curl -sSL -o /tmp/gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.24.3/gitleaks_8.24.3_linux_x64.tar.gz
+          echo "9991e0b2903da4c8f6122b5c3186448b927a5da4deef1fe45271c3793f4ee29c  /tmp/gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+      # Scan the full Git history. .gitleaksignore lists only the known old
+      # findings from earlier commits. A new secret in a later commit still fails.
+      - name: Scan Git history for secrets
+        run: gitleaks git --config .github/gitleaks.toml --redact --no-banner
+
+  private-files:
+    name: Private files stay untracked
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fail if a private keys file is tracked
+        run: |
+          tracked=$(git ls-files | grep -E '(^|/)(\.env|\.env\.local|secrets\.h|firebase-config\.js|wp-config\.php|wp-config-ddev\.php|\.Renviron)$|(^|/)\.ddev/\.env$|\.py[cod]$|\.pem$|(^|/)\.ddev/config\..+\.yaml$|\.(sqlite|sqlite3|db)$' || true)
+          if [ -n "$tracked" ]; then
+            echo "These private or compiled files are tracked by Git:"
+            echo "$tracked"
+            exit 1
+          fi
+          echo "No private keys files are tracked."
+
+      - name: Fail if a tracked database contains account details
+        run: |
+          python3 - <<'PY'
+          import re
+          import sqlite3
+          import subprocess
+          import sys
+
+          files = subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")
+          problems = []
+          for path in files:
+              if not path:
+                  continue
+              lower = path.lower()
+              if lower.endswith((".sqlite", ".sqlite3", ".db")):
+                  try:
+                      con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+                      tables = [r[0] for r in con.execute("select name from sqlite_master where type='table'")]
+                  except sqlite3.Error:
+                      print(f"::error file={path}::Tracked database could not be read")
+                      problems.append(path)
+                      continue
+                  for table in tables:
+                      cols = [r[1] for r in con.execute(f'pragma table_info("{table}")')]
+                      sensitive = [c for c in cols if re.search(r"password|email|username|phone|first_name|last_name", c, re.I)]
+                      for col in sensitive:
+                          n = con.execute(
+                              f'select count(*) from "{table}" where "{col}" is not null and "{col}" != ""'
+                          ).fetchone()[0]
+                          if n:
+                              print(f"::error file={path}::Table {table} has {n} nonempty value(s) in column {col}")
+                              problems.append(path)
+                  con.close()
+              elif lower.endswith(".sql"):
+                  text = open(path, "rb").read().decode("utf-8", "replace")
+                  personal_col = re.compile(
+                      r"\b(?:first_name|last_name|email|username|phone|password)\b",
+                      re.I,
+                  )
+                  table_defs = {}
+                  for match in re.finditer(r"CREATE\s+TABLE\b.*?;", text, re.I | re.S):
+                      statement = match.group(0)
+                      name_match = re.search(
+                          r"CREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?[`\"'\[]?([^\s`\"'\(]+)",
+                          statement,
+                          re.I,
+                      )
+                      if name_match:
+                          table_defs[name_match.group(1).lower()] = statement
+                  flagged = bool(
+                      re.search(
+                          r"pbkdf2_sha256\$|INSERT\s+INTO\s+[`\"']?(?:auth_user|wp_users)\b",
+                          text,
+                          re.I,
+                      )
+                  )
+                  if not flagged:
+                      for match in re.finditer(
+                          r"INSERT\s+INTO\s+[`\"'\[]?([^\s`\"'\(\]]+)[`\"'\]]?\s*(?:\(([^)]*)\))?",
+                          text,
+                          re.I | re.S,
+                      ):
+                          columns = match.group(2)
+                          if columns is None:
+                              columns = table_defs.get(match.group(1).lower(), "")
+                          if personal_col.search(columns or ""):
+                              flagged = True
+                              break
+                          statement = text[match.start():]
+                          end = statement.find(";")
+                          if end != -1:
+                              statement = statement[:end]
+                          if re.search(
+                              r"\bSET\b.*\b(?:first_name|last_name|email|username|phone|password)\b",
+                              statement,
+                              re.I | re.S,
+                          ):
+                              flagged = True
+                              break
+                  if flagged:
+                      print(f"::error file={path}::SQL file contains account records or password hashes")
+                      problems.append(path)
+          if problems:
+              print("Tracked databases or SQL files contain account details. Keep those files private and out of Git.")
+              sys.exit(1)
+          print("No tracked database contains account details.")
+          PY
+
+  project-checks:
+    name: Arduino sketch layout
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check Arduino sketch layout
+        run: |
+          status=0
+          sketches=$(git ls-files '*.ino')
+          if [ -z "$sketches" ]; then
+            echo "::error::No Arduino sketch files were found"
+            exit 1
+          fi
+          while IFS= read -r sketch; do
+            dir=$(dirname "$sketch")
+            name=$(basename "$sketch" .ino)
+            if [ "$(basename "$dir")" != "$name" ]; then
+              echo "::error file=$sketch::Sketch should be in a folder named $name"
+              status=1
+            fi
+            count=$(find "$dir" -maxdepth 1 -name '*.ino' | wc -l)
+            if [ "$count" -gt 1 ]; then
+              echo "::error file=$sketch::$dir contains $count .ino files; the Arduino IDE compiles them together"
+              status=1
+            fi
+          done <<< "$sketches"
+          if git ls-files | grep -q 'parking_firebase_nodemcu/parking_firebase_nodemcu.ino'; then
+            grep -q 'parking_firebase_nodemcu/secrets.h\|"parking_firebase_nodemcu" / "secrets.h"' scripts/generate_keys.py \
+              || { echo "::error::scripts/generate_keys.py does not write parking_firebase_nodemcu/secrets.h"; status=1; }
+          fi
+          exit $status
